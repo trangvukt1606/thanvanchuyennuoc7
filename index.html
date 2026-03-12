@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng: Thân cây vận chuyển nước</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-color: #f0f4f8;
+            --table-color: #d1d5db;
+            --water-red: rgba(255, 0, 0, 0.5);
+            --water-blue: rgba(0, 0, 255, 0.5);
+            --stem-green: #4ade80;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        #app-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(to bottom, #e0f2fe 0%, #bae6fd 100%);
+        }
+
+        #simulation-area {
+            position: relative;
+            width: 800px;
+            height: 450px; /* Tỉ lệ 16:9 */
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            border: 4px solid #334155;
+        }
+
+        /* Bàn thí nghiệm */
+        .table {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 100px;
+            background-color: #94a3b8;
+            border-top: 4px solid #64748b;
+            z-index: 5;
+        }
+
+        /* Bảng thông tin bên phải */
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 240px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 100;
+        }
+
+        #instruction-box {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: 12px;
+            border: 2px solid #3b82f6;
+            font-weight: bold;
+            color: #1e3a8a;
+            text-align: left;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            min-height: 110px;
+            display: flex;
+            align-items: center;
+        }
+
+        #timer-container {
+            background: #1e293b;
+            color: #fbbf24;
+            padding: 10px 15px;
+            border-radius: 12px;
+            font-family: 'Courier New', Courier, monospace;
+            border: 2px solid #475569;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #timer-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: #94a3b8;
+        }
+
+        #timer {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        /* Cốc thủy tinh */
+        .cup-container {
+            position: absolute;
+            bottom: 100px;
+            width: 100px;
+            height: 120px;
+            z-index: 40;
+            pointer-events: none;
+        }
+
+        .cup {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 100%;
+            border: 3px solid rgba(148, 163, 184, 0.8);
+            border-top: 1px solid rgba(203, 213, 225, 0.4);
+            border-radius: 0 0 10px 10px;
+            background: rgba(255, 255, 255, 0.1);
+            z-index: 45;
+        }
+
+        .water {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 70%;
+            z-index: 42;
+            border-radius: 0 0 7px 7px;
+        }
+
+        .cup-label {
+            position: absolute;
+            bottom: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-weight: bold;
+            color: #1e293b;
+            pointer-events: auto;
+        }
+
+        /* Hoa */
+        .flower {
+            position: absolute;
+            width: 60px;
+            height: 220px;
+            transition: transform 1.5s ease-in-out, opacity 0.8s ease-in-out;
+            z-index: 10;
+            opacity: 0; 
+        }
+
+        .stem {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 8px;
+            height: 170px;
+            background-color: var(--stem-green);
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid #166534;
+            transition: background-color 0.3s ease;
+        }
+
+        .flower-head {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 60px;
+        }
+
+        .receptacle {
+            position: absolute;
+            top: 45px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 14px;
+            height: 10px;
+            background-color: #22c55e;
+            border-radius: 50% 50% 20% 20%;
+            z-index: 25;
+            border: 1px solid #166534;
+        }
+
+        .petals-container {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 60px;
+            z-index: 20;
+        }
+
+        .petal {
+            position: absolute;
+            width: 22px;
+            height: 35px;
+            background-color: white;
+            border: 2px solid #64748b; 
+            border-radius: 50%;
+            transform-origin: bottom center;
+            left: 19px;
+            bottom: 15px;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.05);
+            transition: background-color 0.5s ease;
+        }
+
+        /* Mũi tên vận chuyển */
+        .arrow {
+            position: absolute;
+            width: 4px;
+            height: 8px;
+            background-color: white;
+            opacity: 0;
+            border-radius: 2px;
+            left: 2px;
+        }
+
+        /* Khu vực nút điều khiển */
+        #controls-area {
+            position: absolute;
+            bottom: 25px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 150px; 
+            z-index: 110;
+        }
+
+        .btn-action {
+            padding: 10px 25px;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: white;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            min-width: 180px;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2), inset 0 -3px 0 rgba(0,0,0,0.1);
+        }
+
+        .btn-action:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 3px rgba(0,0,0,0.2);
+        }
+
+        .btn-green {
+            background-color: #10b981;
+            border: 2px solid #064e3b;
+        }
+        .btn-green:hover { background-color: #059669; }
+
+        .btn-orange {
+            background-color: #f59e0b;
+            border: 2px solid #92400e;
+        }
+        .btn-orange:hover { background-color: #d97706; }
+
+        .btn-disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        /* Hiệu ứng dòng nước di chuyển CHẬM */
+        @keyframes flowUp {
+            0% { transform: translateY(170px); opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { transform: translateY(-15px); opacity: 0; }
+        }
+
+        .animate-flow {
+            animation: flowUp 4s linear infinite;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="simulation-area">
+        <div id="info-panel">
+            <div id="timer-container">
+                <span id="timer-label">THỜI GIAN</span>
+                <span id="timer">00 Phút</span>
+            </div>
+            <div id="instruction-box">Bước 1: Chuẩn bị cốc nước màu đỏ và xanh.</div>
+        </div>
+
+        <div class="table"></div>
+
+        <!-- Cốc 1 -->
+        <div class="cup-container" style="left: 150px;">
+            <div class="cup"></div>
+            <div id="water-1" class="water" style="background-color: var(--water-red);"></div>
+            <div class="cup-label">Cốc 1</div>
+        </div>
+
+        <!-- Cốc 2 -->
+        <div class="cup-container" style="left: 400px;">
+            <div class="cup"></div>
+            <div id="water-2" class="water" style="background-color: var(--water-blue);"></div>
+            <div class="cup-label">Cốc 2</div>
+        </div>
+
+        <!-- Hoa 1 -->
+        <div id="flower-1" class="flower" style="left: 170px; transform: translateY(-150px);">
+            <div class="flower-head">
+                <div class="receptacle"></div>
+                <div class="petals-container" id="petals-1"></div>
+            </div>
+            <div class="stem" id="stem-1"></div>
+        </div>
+
+        <!-- Hoa 2 -->
+        <div id="flower-2" class="flower" style="left: 420px; transform: translateY(-150px);">
+            <div class="flower-head">
+                <div class="receptacle"></div>
+                <div class="petals-container" id="petals-2"></div>
+            </div>
+            <div class="stem" id="stem-2"></div>
+        </div>
+
+        <div id="controls-area">
+            <button id="start-btn" class="btn-action btn-green">Bắt đầu thí nghiệm</button>
+            <button id="reset-btn" class="btn-action btn-orange">Thực hiện lại</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playSound(type) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'click') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+        } else if (type === 'drop') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.3);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        } else if (type === 'ting') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1000, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.6);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.6);
+        }
+    }
+
+    const startBtn = document.getElementById('start-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const instructionBox = document.getElementById('instruction-box');
+    const timerDisplay = document.getElementById('timer');
+    const flower1 = document.getElementById('flower-1');
+    const flower2 = document.getElementById('flower-2');
+    const petals1 = document.getElementById('petals-1');
+    const petals2 = document.getElementById('petals-2');
+    const stem1 = document.getElementById('stem-1');
+    const stem2 = document.getElementById('stem-2');
+
+    let animationTimer = null;
+
+    function createPetals(container) {
+        container.innerHTML = '';
+        for (let i = 0; i < 6; i++) {
+            const petal = document.createElement('div');
+            petal.className = 'petal';
+            petal.style.transform = `rotate(${i * 60}deg)`;
+            container.appendChild(petal);
+        }
+    }
+
+    function init() {
+        createPetals(petals1);
+        createPetals(petals2);
+        timerDisplay.textContent = '00 Phút';
+        instructionBox.textContent = 'Bước 1: Chuẩn bị cốc nước màu đỏ và xanh.';
+        
+        flower1.style.opacity = '0';
+        flower2.style.opacity = '0';
+        flower1.style.transform = 'translateY(-150px)';
+        flower2.style.transform = 'translateY(-150px)';
+        
+        startBtn.classList.remove('btn-disabled');
+        
+        document.querySelectorAll('.petal').forEach(p => p.style.backgroundColor = 'white');
+        stem1.style.backgroundColor = '#4ade80';
+        stem2.style.backgroundColor = '#4ade80';
+
+        clearArrows();
+        if (animationTimer) clearInterval(animationTimer);
+    }
+
+    function clearArrows() {
+        document.querySelectorAll('.arrow').forEach(a => a.remove());
+    }
+
+    function createArrows(stem, color) {
+        for (let i = 0; i < 5; i++) {
+            const arrow = document.createElement('div');
+            arrow.className = 'arrow animate-flow';
+            arrow.style.backgroundColor = color;
+            arrow.style.animationDelay = (i * 1.0) + 's'; 
+            stem.appendChild(arrow);
+        }
+    }
+
+    function startExperiment() {
+        playSound('click');
+        startBtn.classList.add('btn-disabled'); 
+        
+        setTimeout(() => {
+            instructionBox.textContent = 'Bước 2: Cắm cành hoa vào dung dịch màu.';
+            
+            // Hiện hoa
+            flower1.style.opacity = '1';
+            flower2.style.opacity = '1';
+            
+            setTimeout(() => {
+                playSound('drop');
+                flower1.style.transform = 'translateY(60px)';
+                flower2.style.transform = 'translateY(60px)';
+                
+                // Đợi thêm thời gian ở Bước 2 để người dùng kịp đọc (tổng cộng khoảng 3s)
+                setTimeout(() => {
+                    startTransport();
+                }, 3000); // Tăng từ 2000 lên 3000ms
+            }, 500);
+        }, 500);
+    }
+
+    function startTransport() {
+        instructionBox.textContent = 'Bước 3: Nước màu di chuyển từ thân lên các cánh hoa. Quan sát sự thay đổi màu sắc của cánh hoa.';
+        createArrows(stem1, '#ff4444');
+        createArrows(stem2, '#4444ff');
+        
+        const duration = 8000; 
+        const startTime = Date.now();
+        
+        animationTimer = setInterval(() => {
+            const elapsed = Date.now() - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            
+            let timeVal = Math.floor(progress * 90);
+            timerDisplay.textContent = (timeVal < 10 ? '0' : '') + timeVal + ' Phút';
+            
+            petals1.querySelectorAll('.petal').forEach(p => {
+                p.style.backgroundColor = `rgb(255, ${255 - progress*50}, ${255 - progress*50})`;
+            });
+            petals2.querySelectorAll('.petal').forEach(p => {
+                p.style.backgroundColor = `rgb(${255 - progress*50}, ${255 - progress*50}, 255)`;
+            });
+
+            const r1 = Math.floor(74 + progress * 50);
+            const g1 = Math.floor(222 - progress * 40);
+            const b1 = Math.floor(128 - progress * 40);
+            stem1.style.backgroundColor = `rgb(${r1}, ${g1}, ${b1})`;
+
+            const r2 = Math.floor(74 - progress * 40);
+            const g2 = Math.floor(222 - progress * 40);
+            const b2 = Math.floor(128 + progress * 50);
+            stem2.style.backgroundColor = `rgb(${r2}, ${g2}, ${b2})`;
+
+            if (progress >= 1) {
+                clearInterval(animationTimer);
+                finishExperiment();
+            }
+        }, 50);
+    }
+
+    function finishExperiment() {
+        instructionBox.textContent = 'Bước 4: Cánh hoa đã đổi màu chứng tỏ thân vận chuyển nước lên các bộ phận khác của cây.';
+        playSound('ting');
+    }
+
+    startBtn.addEventListener('click', startExperiment);
+    resetBtn.addEventListener('click', () => {
+        playSound('click');
+        init();
+    });
+
+    init();
+</script>
+</body>
+</html>
